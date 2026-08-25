@@ -3,6 +3,10 @@ import { useIsPlatformBookerEmbed } from "@calcom/atoms/hooks/useIsPlatformBooke
 import { useBookerStoreContext } from "@calcom/features/bookings/Booker/BookerStoreProvider";
 import { useBookerTime } from "@calcom/features/bookings/Booker/hooks/useBookerTime";
 import type { UseBookingFormReturnType } from "@calcom/features/bookings/Booker/hooks/useBookingForm";
+import {
+  getBusinessHoursSummary,
+  isOutsideBusinessHours,
+} from "@calcom/features/bookings/Booker/utils/businessHours";
 import { formatEventFromTime } from "@calcom/features/bookings/Booker/utils/dates";
 import type { BookerEvent } from "@calcom/features/bookings/types";
 import ServerTrans from "@calcom/lib/components/ServerTrans";
@@ -89,6 +93,24 @@ export const BookEventForm = ({
     return getPaymentAppData(eventType)?.currency || "USD";
   }, [eventType]);
 
+  const isTimeslotOutsideBusinessHours = useMemo(
+    () => isOutsideBusinessHours({ slotInIso: timeslot, timeZone: timezone }),
+    [timeslot, timezone]
+  );
+
+  const businessHoursLabel = useMemo(() => {
+    const { firstDayTranslationKey, lastDayTranslationKey, startTime, endTime } = getBusinessHoursSummary({
+      timeFormat,
+    });
+
+    return t("business_hours_range", {
+      startDay: t(firstDayTranslationKey),
+      endDay: t(lastDayTranslationKey),
+      startTime,
+      endTime,
+    });
+  }, [t, timeFormat]);
+
   if (eventQuery.isError) return <Alert severity="warning" message={t("error_booking_event")} />;
   if (eventQuery.isPending || !eventQuery.data) return <FormSkeleton />;
   if (!timeslot)
@@ -170,6 +192,15 @@ export const BookEventForm = ({
                   ]}
                 />
               }
+            />
+          </div>
+        ) : isTimeslotOutsideBusinessHours ? (
+          <div data-testid="outside-business-hours">
+            <Alert
+              className="my-2"
+              severity="warning"
+              title={t("outside_business_hours_title")}
+              message={t("outside_business_hours_description", { businessHours: businessHoursLabel })}
             />
           </div>
         ) : null}
